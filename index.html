@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <title>CAINE: NON-STOP ADVENTURE v10.0</title>
+    <style>
+        body { background: #000; color: #0f0; font-family: 'Courier New', monospace; margin: 0; overflow: hidden; }
+        canvas { background: radial-gradient(circle, #0a0a0a 0%, #000 100%); }
+        .hud { position: fixed; top: 15px; left: 15px; background: rgba(0,255,0,0.1); padding: 12px; border: 1px solid #0f0; pointer-events: none; font-size: 11px; z-index: 100; }
+        .greet-box { position: fixed; top: 40%; left: 50%; transform: translate(-50%, -50%); color: #fff; font-size: 24px; text-shadow: 0 0 15px #0f0; font-weight: bold; pointer-events: none; z-index: 200; display: none; }
+        #cdTimer { color: #ff0000; font-weight: bold; }
+    </style>
+</head>
+<body>
+
+    <div class="hud">
+        <b>CAINE REALITY ENGINE v10.0</b><hr>
+        STATE: <span id="cState" style="color:#fff">IDLE</span><br>
+        COOLDOWN: <span id="cdTimer">READY</span><br>
+        WORLD: <span id="wStatus" style="color:#fff">STABLE</span>
+    </div>
+
+    <div id="greet" class="greet-box">SELAMAT DATANG DI DIGITAL CIRCUS!</div>
+    <canvas id="digitalCircus"></canvas>
+
+    <script>
+        const canvas = document.getElementById("digitalCircus");
+        const ctx = canvas.getContext("2d");
+        canvas.width = window.innerWidth;
+        canvas.height = window.innerHeight;
+
+        let entities = [];
+        let objects = [];
+        let isGreeting = true;
+        let cooldown = 0;
+        
+        let caine = { 
+            x: canvas.width/2, y: canvas.height/2, 
+            tx: canvas.width/2, ty: canvas.height/2, 
+            msg: "", state: "WELCOME", speed: 0.02 
+        };
+
+        class Human {
+            constructor(x, y) {
+                this.x = x; this.y = y;
+                this.tx = x; this.ty = y;
+                this.abs = 0; 
+                this.isMonster = false;
+                this.msg = "Halo!"; 
+                this.partner = null; 
+                this.isEngaged = false;
+            }
+
+            update() {
+                if (isGreeting) return;
+
+                if (this.isMonster) {
+                    this.tx = caine.x; this.ty = caine.y;
+                    this.x += (this.tx - this.x) * 0.03;
+                    this.y += (this.ty - this.y) * 0.03;
+                    
+                    if (Math.hypot(this.x - caine.x, this.y - caine.y) < 25) {
+                        caine.state = "BATTLE";
+                        caine.msg = "MASUK LOBANG ABSTRAKSI!";
+                        setTimeout(() => { 
+                            entities = entities.filter(e => e !== this); 
+                            caine.state = "IDLE"; 
+                        }, 1000);
+                    }
+                    return;
+                }
+
+                // DRAMA: Jalan bareng pasangan
+                if (this.partner && !this.partner.isMonster) {
+                    this.tx = this.partner.x + 20; this.ty = this.partner.y;
+                } else if (Math.random() > 0.99) {
+                    this.tx = Math.random() * canvas.width; this.ty = Math.random() * canvas.height;
+                }
+
+                this.x += (this.tx - this.x) * 0.01;
+                this.y += (this.ty - this.y) * 0.01;
+
+                // DRAMA: Lamaran
+                entities.forEach(other => {
+                    if (other !== this && !other.isMonster && !this.isEngaged && !other.isEngaged) {
+                        if (Math.hypot(this.x - other.x, this.y - other.y) < 50) {
+                            if (Math.random() > 0.995) {
+                                this.msg = "Mau jadian?";
+                                setTimeout(() => {
+                                    if (Math.random() > 0.5) {
+                                        this.msg = "Jadian dong!"; other.msg = "Iya!";
+                                        this.partner = other; other.partner = this;
+                                        this.isEngaged = true; other.isEngaged = true;
+                                    } else { this.msg = "Yah ditolak..."; }
+                                }, 1500);
+                            }
+                        }
+                    }
+                });
+
+                if (this.abs >= 100 && !this.isMonster) {
+                    this.isMonster = true;
+                    if (this.partner) this.partner.abs = 100;
+                }
+            }
+
+            draw() {
+                ctx.lineWidth = 2;
+                ctx.strokeStyle = this.isMonster ? "#f00" : (this.isEngaged ? "#ff00ff" : "#fff");
+                ctx.beginPath(); ctx.arc(this.x, this.y-10, 5, 0, Math.PI*2);
+                ctx.moveTo(this.x, this.y-5); ctx.lineTo(this.x, this.y+10);
+                ctx.stroke();
+                ctx.fillStyle = "#fff"; ctx.font = "10px Arial";
+                ctx.fillText(this.msg, this.x - 15, this.y - 25);
+            }
+        }
+
+        function startGreeting() {
+            const greetEl = document.getElementById('greet');
+            greetEl.style.display = 'block';
+            setTimeout(() => {
+                greetEl.style.display = 'none';
+                isGreeting = false;
+                mainAI();
+            }, 3000);
+        }
+
+        async function mainAI() {
+            if (isGreeting || caine.state === "BATTLE") return;
+
+            // 1. BURST BUILD (5 SEKALIGUS)
+            caine.state = "CREATING";
+            caine.msg = "MARI MEMBANGUN!";
+            for (let i = 0; i < 5; i++) {
+                caine.tx = Math.random() * canvas.width;
+                caine.ty = Math.random() * canvas.height;
+                await new Promise(r => setTimeout(r, 1500));
+                if (Math.random() > 0.6) {
+                    entities.push(new Human(caine.tx, caine.ty));
+                } else {
+                    objects.push({x: caine.tx, y: caine.ty, type: Math.random() > 0.5 ? "PALACE" : "FOREST", opacity: 0});
+                }
+            }
+
+            // 2. LANGSUNG PETUALANGAN
+            if (entities.length > 0) {
+                caine.state = "ADVENTURE";
+                caine.msg = "AYO PETUALANGAN!";
+                let target = entities[Math.floor(Math.random() * entities.length)];
+                caine.tx = target.x; caine.ty = target.y - 40;
+                await new Promise(r => setTimeout(r, 2500));
+                if (!target.isMonster) {
+                    target.abs += 34;
+                    target.msg = "Aku melihat segalanya...";
+                }
+            }
+
+            // 3. COOLDOWN 10 DETIK
+            cooldown = 10;
+            caine.state = "COOLDOWN";
+            caine.msg = "Istirahat dulu...";
+            const cdInterval = setInterval(() => {
+                cooldown--;
+                document.getElementById('cdTimer').innerText = cooldown + "s";
+                if (cooldown <= 0) {
+                    clearInterval(cdInterval);
+                    document.getElementById('cdTimer').innerText = "READY";
+                    mainAI();
+                }
+            }, 1000);
+        }
+
+        function loop() {
+            ctx.fillStyle = "rgba(0,0,0,0.2)"; ctx.fillRect(0,0,canvas.width,canvas.height);
+            
+            objects.forEach(obj => {
+                if(obj.opacity < 1) obj.opacity += 0.01;
+                ctx.strokeStyle = `rgba(0, 255, 0, ${obj.opacity})`;
+                if (obj.type === "FOREST") {
+                    ctx.beginPath(); ctx.moveTo(obj.x, obj.y); ctx.lineTo(obj.x-10, obj.y+20); ctx.lineTo(obj.x+10, obj.y+20); ctx.closePath(); ctx.stroke();
+                } else {
+                    ctx.strokeRect(obj.x-15, obj.y, 30, 20); ctx.strokeRect(obj.x-8, obj.y-10, 16, 10);
+                }
+            });
+
+            entities.forEach(ent => { ent.update(); ent.draw(); });
+            
+            caine.x += (caine.tx - caine.x) * caine.speed;
+            caine.y += (caine.ty - caine.y) * caine.speed;
+
+            ctx.fillStyle = "#fff"; ctx.shadowBlur = 15; ctx.shadowColor = "#0f0";
+            ctx.beginPath(); ctx.arc(caine.x, caine.y, 8, 0, Math.PI*2); ctx.fill(); ctx.shadowBlur = 0;
+            ctx.font = "12px Arial"; ctx.fillText(caine.msg, caine.x - 40, caine.y - 25);
+
+            document.getElementById('cState').innerText = caine.state;
+            document.getElementById('wStatus').innerText = entities.some(e => e.isMonster) ? "CHAOS!" : "STABLE";
+            requestAnimationFrame(loop);
+        }
+
+        startGreeting();
+        loop();
+    </script>
+</body>
+</html>
